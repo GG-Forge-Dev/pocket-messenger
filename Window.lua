@@ -1,0 +1,374 @@
+-- Hushbox - by GG Forge
+-- La ventana: lista de conversaciones a la izquierda (estado y no leídos) y, a la
+-- derecha, el historial y la caja para responder. Se crea al abrirla por primera
+-- vez y solo se repinta con ella abierta. Enviar necesita que el jugador pulse
+-- Enter en la caja: la ventana nunca envía nada sola.
+local ADDON, ns = ...
+local L = ns.L
+local Brand = ns.Brand
+local Store = ns.Store
+
+local Window = {}
+ns.Window = Window
+
+local ROW_H, LIST_W = 16, 130
+local TOP, BOTTOM = 24, 26  -- título arriba, crédito de GG Forge abajo
+local BOX_H = 22            -- caja para escribir
+
+local frame
+local selected    -- clave de la conversación abierta
+local offset = 0  -- primera fila visible de la lista
+local sorted = {}
+
+local GRAY = "|cff808080"
+
+local function ClassColor(class)
+    local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+    if c then return string.format("|cff%02x%02x%02x", c.r * 255, c.g * 255, c.b * 255) end
+    return "|cffffffff"
+end
+
+local function WhisperColor(kind)
+    local info = ChatTypeInfo and ChatTypeInfo[kind]
+    if info and info.r then return info.r, info.g, info.b end
+    return 1, 0.5, 1
+end
+
+-- "[12:30] Nombre: texto" con el color de los susurros del juego.
+local function Line(conv, m)
+    local stamp = GRAY .. "[" .. date("%H:%M", m[1]) .. "]|r "
+    local dir = m[3]
+    if dir == Store.SYS then return stamp .. m[2], 1, 0.3, 0.3 end
+    local kind = conv.bn and "BN_WHISPER" or "WHISPER"
+    if dir == Store.OUT then
+        local r, g, b = WhisperColor(kind .. "_INFORM")
+        return stamp .. L.YOU .. ": " .. m[2], r, g, b
+    end
+    local r, g, b = WhisperColor(kind)
+    return stamp .. ClassColor(conv.class) .. conv.name .. "|r: " .. m[2], r, g, b
+end
+
+local function Header(conv)
+    local status = ns.Status(selected, conv)
+    local text = ClassColor(conv.class) .. conv.name .. "|r"
+    if status == true then
+        text = text .. "  |cff40ff40" .. L.ONLINE .. "|r"
+    elseif status == false then
+        text = text .. "  " .. GRAY .. L.OFFLINE .. "|r"
+    end
+    frame.header:SetText(text)
+end
+
+------------------------------------------------------------------------
+-- Lista de conversaciones
+------------------------------------------------------------------------
+
+local function VisibleRows()
+    return math.max(1, math.floor((frame:GetHeight() - TOP - BOTTOM) / ROW_H))
+end
+
+local function RowEnter(row)
+    if not row.key then return end
+    GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(row.conv.name)
+    GameTooltip:AddLine(L.ROW_TIP, 0.8, 0.8, 0.8, true)
+    GameTooltip:Show()
+end
+
+local function RowLeave() GameTooltip:Hide() end
+
+local function RowClick(row, button)
+    if not row.key then return end
+    if button == "RightButton" then
+        if IsShiftKeyDown() then ns.Delete(row.key) end
+        return
+    end
+    Window.Select(row.key)
+    frame.box:SetFocus()
+end
+
+local function CreateRow(i)
+    local row = CreateFrame("Button", nil, frame)
+    row:SetHeight(ROW_H)
+    row:SetPoint("TOPLEFT", 6, -TOP - (i - 1) * ROW_H)
+    row:SetWidth(LIST_W - 6)
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row.sel = row:CreateTexture(nil, "BACKGROUND")
+    row.sel:SetAllPoints()
+    row.sel:SetColorTexture(1, 1, 1, 0.12)
+    row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    row.dot = row:CreateTexture(nil, "ARTWORK")
+    row.dot:SetSize(6, 6)
+    row.dot:SetPoint("LEFT", 3, 0)
+    row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.name:SetPoint("LEFT", 13, 0)
+    row.name:SetPoint("RIGHT", -22, 0)
+    row.name:SetJustifyH("LEFT")
+    row.name:SetWordWrap(false)
+    row.count = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    row.count:SetPoint("RIGHT", -3, 0)
+    row:SetScript("OnEnter", RowEnter)
+    row:SetScript("OnLeave", RowLeave)
+    row:SetScript("OnClick", RowClick)
+    frame.rows[i] = row
+    return row
+end
+
+local function RefreshList()
+    local db = ns.db
+    Store.Sorted(db, sorted)
+    local rows = VisibleRows()
+    offset = math.max(0, math.min(offset, #sorted - rows))
+    local shown = 0
+    for i = 1, rows do
+        local e = sorted[offset + i]
+        if not e then break end
+        shown = i
+        local row = frame.rows[i] or CreateRow(i)
+        row.key, row.conv = e.key, e.conv
+        row.name:SetText(ClassColor(e.conv.class) .. e.conv.name .. "|r")
+        row.count:SetText((e.conv.unread or 0) > 0 and e.conv.unread or "")
+        row.sel:SetShown(e.key == selected)
+        local status = ns.Status(e.key, e.conv)
+        row.dot:SetShown(status ~= nil)
+        if status then row.dot:SetColorTexture(0.25, 1, 0.25) else row.dot:SetColorTexture(0.5, 0.5, 0.5) end
+        row:Show()
+    end
+    for i = shown + 1, #frame.rows do
+        frame.rows[i].key = nil
+        frame.rows[i]:Hide()
+    end
+    local n = Store.Unread(db)
+    frame.title:SetText(n > 0 and (ADDON .. " (" .. n .. ")") or ADDON)
+end
+
+------------------------------------------------------------------------
+-- Conversación abierta
+------------------------------------------------------------------------
+
+local function ShowConversation()
+    local conv = selected and ns.db.convs[selected]
+    frame.history:Clear()
+    if not conv then
+        selected = nil
+        frame.header:SetText("")
+        frame.hint:SetText(next(ns.db.convs) and L.PICK or L.EMPTY)
+        frame.hint:Show()
+        frame.box:Hide()
+        return
+    end
+    frame.hint:Hide()
+    frame.box:Show()
+    for _, m in ipairs(conv.msgs) do frame.history:AddMessage(Line(conv, m)) end
+    frame.history:ScrollToBottom()
+    Header(conv)
+end
+
+function Window.Select(key)
+    selected = key
+    local conv = key and ns.db.convs[key]
+    if conv then conv.unread = 0 end
+    if frame and frame:IsShown() then
+        ShowConversation()
+        RefreshList()
+    end
+    ns.UpdateBadge()
+end
+
+-- Un mensaje nuevo en la conversación abierta se añade sin repintar el historial.
+function Window.Added(key, m)
+    if not frame or not frame:IsShown() then return end
+    if selected and not ns.db.convs[selected] then ShowConversation() end -- se fue por el tope
+    if key == selected then
+        local conv = ns.db.convs[key]
+        frame.history:AddMessage(Line(conv, m))
+        Header(conv)
+    end
+    RefreshList()
+end
+
+function Window.Refresh()
+    if not frame or not frame:IsShown() then return end
+    if selected and not ns.db.convs[selected] then ShowConversation() end
+    if selected then Header(ns.db.convs[selected]) end
+    RefreshList()
+end
+
+-- El jugador la está leyendo: lo que llegue no cuenta como no leído.
+function Window.Reading(key)
+    return frame ~= nil and frame:IsShown() and selected == key
+end
+
+function Window.IsOpen() return frame ~= nil and frame:IsShown() end
+
+------------------------------------------------------------------------
+-- Creación
+------------------------------------------------------------------------
+
+local function SavePlace(self)
+    local point, _, relPoint, x, y = self:GetPoint()
+    ns.db.pos = { point, relPoint, x, y }
+    ns.db.size = { self:GetWidth(), self:GetHeight() }
+end
+
+local function Send(box)
+    local text = strtrim(box:GetText() or "")
+    if text ~= "" and selected and ns.Send(selected, text) then
+        box:SetText("")
+    elseif text == "" then
+        box:ClearFocus()
+    end
+end
+
+local function CreateMainFrame()
+    local db = ns.db
+    local name = ADDON .. "Frame"
+    local f = CreateFrame("Frame", name, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    f:SetSize(db.size and db.size[1] or 440, db.size and db.size[2] or 260)
+    f:SetFrameStrata("MEDIUM")
+    f:SetClampedToScreen(true)
+    f:SetMovable(true)
+    f:SetResizable(true)
+    if f.SetResizeBounds then
+        f:SetResizeBounds(340, 180, 900, 700)
+    else
+        f:SetMinResize(340, 180)
+        f:SetMaxResize(900, 700)
+    end
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        SavePlace(self)
+    end)
+    if db.pos then
+        f:SetPoint(db.pos[1], UIParent, db.pos[2], db.pos[3], db.pos[4])
+    else
+        f:SetPoint("CENTER", 0, 80)
+    end
+    f:SetBackdrop({
+        bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        edgeSize = 12,
+        insets = { left = 3, right = 3, top = 3, bottom = 3 },
+    })
+    f:SetBackdropColor(0, 0, 0, 0.85)
+    f:SetBackdropBorderColor(0.6, 0.6, 0.6, 0.9)
+
+    local icon = f:CreateTexture(nil, "ARTWORK")
+    icon:SetTexture(Brand.MEDIA .. "Icon")
+    icon:SetSize(14, 14)
+    icon:SetPoint("TOPLEFT", 6, -5)
+    f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    f.title:SetPoint("LEFT", icon, "RIGHT", 4, 0)
+    f.title:SetText(ADDON)
+    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    close:SetSize(20, 20)
+    close:SetPoint("TOPRIGHT", 1, 1)
+
+    -- Lista (rueda del ratón para desplazarla)
+    f.rows = {}
+    local list = CreateFrame("Frame", nil, f)
+    list:SetPoint("TOPLEFT", 4, -TOP)
+    list:SetPoint("BOTTOMLEFT", 4, BOTTOM)
+    list:SetWidth(LIST_W)
+    list:EnableMouseWheel(true)
+    list:SetScript("OnMouseWheel", function(_, delta)
+        offset = offset - delta
+        RefreshList()
+    end)
+    local split = f:CreateTexture(nil, "ARTWORK")
+    split:SetColorTexture(0.6, 0.6, 0.6, 0.3)
+    split:SetWidth(1)
+    split:SetPoint("TOPLEFT", LIST_W + 4, -TOP + 2)
+    split:SetPoint("BOTTOMLEFT", LIST_W + 4, BOTTOM - 2)
+
+    -- Conversación
+    f.header = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.header:SetPoint("TOPLEFT", LIST_W + 12, -TOP + 2)
+    f.header:SetPoint("RIGHT", -8, 0)
+    f.header:SetJustifyH("LEFT")
+
+    local history = CreateFrame("ScrollingMessageFrame", nil, f)
+    history:SetPoint("TOPLEFT", LIST_W + 12, -TOP - 14)
+    history:SetPoint("BOTTOMRIGHT", -8, BOTTOM + BOX_H + 4)
+    history:SetFontObject(ChatFontNormal)
+    history:SetJustifyH("LEFT")
+    history:SetFading(false)
+    history:SetMaxLines(Store.MAX_MSGS)
+    history:SetHyperlinksEnabled(true)
+    history:SetScript("OnHyperlinkClick", function(self, link, text, button)
+        if SetItemRef then SetItemRef(link, text, button, self) end
+    end)
+    history:EnableMouseWheel(true)
+    history:SetScript("OnMouseWheel", function(self, delta)
+        if delta > 0 then self:ScrollUp() else self:ScrollDown() end
+    end)
+    f.history = history
+
+    f.hint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    f.hint:SetPoint("TOPLEFT", LIST_W + 12, -TOP - 14)
+    f.hint:SetPoint("RIGHT", -8, 0)
+    f.hint:SetJustifyH("LEFT")
+
+    local box = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+    box:SetHeight(BOX_H)
+    box:SetPoint("BOTTOMLEFT", LIST_W + 16, BOTTOM)
+    box:SetPoint("BOTTOMRIGHT", -10, BOTTOM)
+    box:SetAutoFocus(false)
+    box:SetMaxLetters(255)
+    box:SetScript("OnEnterPressed", Send)
+    box:SetScript("OnEscapePressed", box.ClearFocus)
+    f.box = box
+
+    local grip = CreateFrame("Button", nil, f)
+    grip:SetSize(14, 14)
+    grip:SetPoint("BOTTOMLEFT", 2, 2)
+    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+    grip:GetNormalTexture():SetTexCoord(1, 0, 0, 1) -- esquina izquierda: la derecha es para la marca
+    grip:GetHighlightTexture():SetTexCoord(1, 0, 0, 1)
+    grip:GetPushedTexture():SetTexCoord(1, 0, 0, 1)
+    grip:SetScript("OnMouseDown", function() f:StartSizing("BOTTOMLEFT") end)
+    grip:SetScript("OnMouseUp", function()
+        f:StopMovingOrSizing()
+        SavePlace(f)
+        RefreshList()
+    end)
+
+    Brand.AddLogo(f, 0.06)
+    Brand.AddCredit(f)
+
+    f:SetScript("OnShow", function()
+        ns.Opened()
+        -- Abre la primera conversación sin leer, o la más reciente.
+        if not selected or not db.convs[selected] then
+            Store.Sorted(db, sorted)
+            selected = sorted[1] and sorted[1].key
+            for _, e in ipairs(sorted) do
+                if (e.conv.unread or 0) > 0 then selected = e.key break end
+            end
+        end
+        Window.Select(selected)
+    end)
+    f:SetScript("OnHide", function()
+        box:ClearFocus()
+        ns.Closed()
+    end)
+    tinsert(UISpecialFrames, name) -- se cierra con Escape
+    f:Hide()
+    return f
+end
+
+function Window.Toggle()
+    frame = frame or CreateMainFrame()
+    frame:SetShown(not frame:IsShown())
+end
+
+function Window.Open(key)
+    frame = frame or CreateMainFrame()
+    if key then selected = key end
+    if frame:IsShown() then Window.Select(selected) else frame:Show() end
+end
