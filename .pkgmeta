@@ -1,4 +1,4 @@
-package-as: Hushbox
+package-as: PocketMessenger
 
 manual-changelog:
   filename: CHANGELOG.md

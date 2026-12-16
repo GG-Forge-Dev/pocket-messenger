@@ -81,19 +81,19 @@ T["un susurro secreto no se guarda y sigue saliendo en el chat"] = function(ns, 
     assert(not next(ns.db.convs) and not hidden, "remitente secreto tampoco")
 end
 
-T["los susurros salen solo en Hushbox o también en el chat"] = function(ns, WOW)
+T["los susurros salen solo en PocketMessenger o también en el chat"] = function(ns, WOW)
     Reset(ns, WOW)
-    assert(ns.db.chat == false, "por defecto, solo en Hushbox")
+    assert(ns.db.chat == false, "por defecto, solo en PocketMessenger")
     local sounds = #WOW.sounds
     WOW.now = WOW.now + 10
     assert(WOW.chat("CHAT_MSG_WHISPER", "hola", "Necro Psia"), "el chat lo oculta")
     assert(#WOW.sounds == sounds + 1, "suena el susurro")
     WOW.chat("CHAT_MSG_WHISPER_INFORM", "ya voy", "Necro Psia")
     assert(#WOW.sounds == sounds + 1, "lo que envías no suena")
-    WOW.slash("/hush", "chat")
-    assert(not WOW.chat("CHAT_MSG_WHISPER", "otra", "Necro Psia"), "/hush chat lo vuelve a enseñar")
-    assert(#ns.db.convs["necro psia"].msgs == 3, "y Hushbox lo sigue guardando")
-    WOW.slash("/hush", "chat")
+    WOW.slash("/pm", "chat")
+    assert(not WOW.chat("CHAT_MSG_WHISPER", "otra", "Necro Psia"), "/pm chat lo vuelve a enseñar")
+    assert(#ns.db.convs["necro psia"].msgs == 3, "y PocketMessenger lo sigue guardando")
+    WOW.slash("/pm", "chat")
 end
 
 T["los susurros de GuildHerald esperan a que el jugador conteste"] = function(ns, WOW)
@@ -118,10 +118,10 @@ T["un susurro propio a quien no anotó GuildHerald sí entra"] = function(ns, WO
     _G.GuildHeraldDB = { guilds = { G = { whisper = { sent = { ["Otro"] = WOW.now, ["Viejo Amigo"] = WOW.now - 3600 } } } } }
     WOW.chat("CHAT_MSG_WHISPER_INFORM", "hola", "Viejo Amigo")
     assert(ns.db.convs["viejo amigo"], "un susurro de hace una hora no es de GuildHerald")
-    WOW.slash("/hush", "herald")
+    WOW.slash("/pm", "herald")
     WOW.chat("CHAT_MSG_WHISPER_INFORM", "recluta", "Otro")
-    assert(ns.db.convs["otro"], "/hush herald los deja entrar")
-    WOW.slash("/hush", "herald")
+    assert(ns.db.convs["otro"], "/pm herald los deja entrar")
+    WOW.slash("/pm", "herald")
     _G.GuildHeraldDB = nil
 end
 

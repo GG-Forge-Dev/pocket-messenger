@@ -1,0 +1,26 @@
+## Interface: 16001
+## Title: Pocket Messenger
+## Notes: Every whisper in one small window: conversations per player, history, online status, a floating button with unread count and quick reply. Lightweight.
+## Notes-esES: Todos tus susurros en una ventana pequeña: conversaciones por jugador, historial, estado en línea, botón flotante con los no leídos y respuesta rápida. Ligero.
+## Notes-esMX: Todos tus susurros en una ventana pequeña: conversaciones por jugador, historial, estado en línea, botón flotante con los no leídos y respuesta rápida. Ligero.
+## Notes-ptBR: Todos os seus sussurros numa janela pequena: conversas por jogador, histórico, status online, botão flutuante com os não lidos e resposta rápida. Leve.
+## Author: GG Forge
+## Version: 0.1.0
+## IconTexture: Interface\AddOns\PocketMessenger\Media\Icon
+## X-Website: https://gg-forge.com
+## X-License: MIT
+## Category: Chat
+## SavedVariablesPerCharacter: PocketMessengerDB
+## AllowLoadGameType: camelot
+
+Libs\LibStub\LibStub.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
+Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
+Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua
+
+Locales.lua
+Brand.lua
+Store.lua
+Window.lua
+Button.lua
+Core.lua

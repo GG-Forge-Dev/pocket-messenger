@@ -7,18 +7,19 @@ local function Reset(ns)
     wipe(ns.db.pending)
     local frame = _G[ADDON_NAME .. "Frame"]
     if frame then frame:Hide() end
+    ns.UpdateUnread()
 end
 
-T["/hush (sin nada) crea la ventana al abrirla y la cierra"] = function(ns, WOW)
+T["/pm (sin nada) crea la ventana al abrirla y la cierra"] = function(ns, WOW)
     Reset(ns)
     local frame = _G[ADDON_NAME .. "Frame"]
     assert(frame == nil, "la ventana no debe existir antes de abrirla")
-    WOW.slash("/hush")
+    WOW.slash("/pm")
     frame = _G[ADDON_NAME .. "Frame"]
     assert(frame and frame:IsShown(), "la ventana debería estar abierta")
     assert(frame.hint:IsShown() and frame.hint:GetText() == ns.L.EMPTY, "sin susurros lo dice")
     assert(not frame.box:IsShown(), "sin conversación no hay caja para escribir")
-    WOW.slash("/hush")
+    WOW.slash("/pm")
     assert(not frame:IsShown(), "la ventana debería estar cerrada")
 end
 
@@ -31,9 +32,9 @@ T["la ventana se cierra con Escape"] = function()
 end
 
 T["la marca enseña la web de GG Forge para copiar"] = function(ns, WOW)
-    WOW.slash("/hush")
+    WOW.slash("/pm")
     local frame = _G[ADDON_NAME .. "Frame"]
-    if not frame:IsShown() then WOW.slash("/hush") end
+    if not frame:IsShown() then WOW.slash("/pm") end
     local credit = WOW.find(frame, function(o)
         return o.kind == "Button" and WOW.find(o, function(c) return c.text == ns.L.DEVELOPED end)
     end)
@@ -53,9 +54,9 @@ T["la marca enseña la web de GG Forge para copiar"] = function(ns, WOW)
 end
 
 T["el logo solo se carga con la ventana abierta"] = function(_, WOW)
-    WOW.slash("/hush")
+    WOW.slash("/pm")
     local frame = _G[ADDON_NAME .. "Frame"]
-    if not frame:IsShown() then WOW.slash("/hush") end
+    if not frame:IsShown() then WOW.slash("/pm") end
     local logo = WOW.find(frame, function(o) return o.texture and o.texture:match("\\Logo$") end)
     assert(logo, "el logo debería estar cargado")
     frame:Hide()
@@ -63,13 +64,13 @@ T["el logo solo se carga con la ventana abierta"] = function(_, WOW)
 end
 
 T["ayuda en el idioma del cliente"] = function(ns, WOW)
-    WOW.slash("/hush", "help")
+    WOW.slash("/pm", "help")
     assert(WOW.lastPrint():find(ns.L.HELP, 1, true), WOW.lastPrint())
 end
 
-T["/hush Nombre abre una conversación con ese jugador"] = function(ns, WOW)
+T["/pm Nombre abre una conversación con ese jugador"] = function(ns, WOW)
     Reset(ns)
-    WOW.slash("/hush", "Necro Psia")
+    WOW.slash("/pm", "Necro Psia")
     local frame = _G[ADDON_NAME .. "Frame"]
     assert(frame:IsShown(), "la ventana se abre")
     assert(ns.db.convs["necro psia"], "la conversación existe")
@@ -81,7 +82,7 @@ end
 T["responder solo envía al pulsar Enter con texto"] = function(ns, WOW)
     Reset(ns)
     WOW.chat("CHAT_MSG_WHISPER", "hola", "Pasosh Romero")
-    WOW.slash("/hush")
+    WOW.slash("/pm")
     local frame = _G[ADDON_NAME .. "Frame"]
     local before = #WOW.sent
     frame.box:SetText("   ")
@@ -105,7 +106,7 @@ end
 T["un susurro no entregado lo dice en la conversación"] = function(ns, WOW)
     Reset(ns)
     WOW.chat("CHAT_MSG_WHISPER", "hey", "Gordo Lechon")
-    WOW.slash("/hush")
+    WOW.slash("/pm")
     local frame = _G[ADDON_NAME .. "Frame"]
     frame.box:SetText("¿sigues ahí?")
     frame.box:Fire("OnEnterPressed")
@@ -124,30 +125,78 @@ T["un susurro no entregado lo dice en la conversación"] = function(ns, WOW)
     frame:Hide()
 end
 
-T["el aviso de no leídos sale con la ventana cerrada y se va al leer"] = function(ns, WOW)
+T["el botón flotante está siempre y abre o cierra la ventana"] = function(ns, WOW)
     Reset(ns)
-    WOW.chat("CHAT_MSG_WHISPER", "uno", "Taure Naitor")
-    WOW.chat("CHAT_MSG_WHISPER", "dos", "Taure Naitor")
-    local badge = _G[ADDON_NAME .. "Badge"]
-    assert(badge and badge:IsShown() and badge.count:GetText() == 2, "aviso con 2")
-    badge:Click()
+    local button = _G[ADDON_NAME .. "Button"]
+    assert(button and button:IsShown(), "el botón está en pantalla desde que entras")
+    assert(not button.badge:IsShown(), "sin no leídos no hay contador")
+    button:Click()
     local frame = _G[ADDON_NAME .. "Frame"]
-    assert(frame:IsShown(), "el aviso abre la ventana")
-    assert(not badge:IsShown(), "y desaparece")
-    assert(ns.db.convs["taure naitor"].unread == 0, "la conversación abierta queda leída")
+    assert(frame:IsShown(), "clic abre la ventana")
+    button:Click()
+    assert(not frame:IsShown(), "otro clic la cierra")
+    assert(button:IsShown(), "el botón sigue")
+end
+
+T["el botón cuenta los no leídos y la tarjeta enseña el susurro"] = function(ns, WOW)
+    Reset(ns)
+    WOW.classes["Player-1-MG"] = "MAGE"
+    WOW.chat("CHAT_MSG_WHISPER", "uno", "Taure Naitor", "Player-1-MG")
+    WOW.chat("CHAT_MSG_WHISPER", "dos", "Taure Naitor", "Player-1-MG")
+    local button = _G[ADDON_NAME .. "Button"]
+    assert(button.badge:IsShown() and button.count:GetText() == 2, "contador con 2")
+    local toast = _G[ADDON_NAME .. "Toast"]
+    assert(toast and toast:IsShown(), "la tarjeta sale")
+    assert(toast.name:GetText():find("Taure Naitor", 1, true) and toast.name:GetText():find("|cff", 1, true), "nombre con color de clase")
+    assert(toast.text:GetText() == "dos", "el último mensaje")
+    toast.close:Click()
+    assert(not toast:IsShown(), "la X la cierra")
     WOW.chat("CHAT_MSG_WHISPER", "tres", "Taure Naitor")
-    assert(ns.db.convs["taure naitor"].unread == 0, "lo que llega a la conversación abierta no cuenta")
-    frame:Hide()
-    WOW.slash("/hush", "badge")
+    assert(toast:IsShown(), "vuelve con otro susurro")
+    toast:Click()
+    local frame = _G[ADDON_NAME .. "Frame"]
+    assert(frame:IsShown() and not toast:IsShown(), "clic en la tarjeta abre la ventana")
+    assert(not button.badge:IsShown(), "leído: sin contador")
     WOW.chat("CHAT_MSG_WHISPER", "cuatro", "Taure Naitor")
-    assert(not badge:IsShown(), "/hush badge lo apaga")
-    WOW.slash("/hush", "badge")
+    assert(ns.db.convs["taure naitor"].unread == 0 and not toast:IsShown(), "con la ventana abierta no hay tarjeta ni no leídos")
+    frame:Hide()
+end
+
+T["la tarjeta se va sola y no corta letras"] = function(ns, WOW)
+    Reset(ns)
+    WOW.chat("CHAT_MSG_WHISPER", string.rep("á", 80), "Necro Psia")
+    local toast = _G[ADDON_NAME .. "Toast"]
+    local text = toast.text:GetText()
+    assert(#text < 160 and text:sub(-3) == "..." and not text:sub(1, -4):find("[\192-\255]$"), "cortada en una letra entera")
+    WOW.advance(21)
+    assert(not toast:IsShown(), "se oculta a los 20 s")
+end
+
+T["/pm button oculta el botón y sus tarjetas"] = function(ns, WOW)
+    Reset(ns)
+    local button = _G[ADDON_NAME .. "Button"]
+    WOW.slash("/pm", "button")
+    assert(not button:IsShown(), "oculto")
+    WOW.chat("CHAT_MSG_WHISPER", "hola", "Necro Psia")
+    local toast = _G[ADDON_NAME .. "Toast"]
+    assert(not (toast and toast:IsShown()), "sin tarjeta")
+    WOW.slash("/pm", "button")
+    assert(button:IsShown() and button.count:GetText() == 1, "vuelve con su contador")
+end
+
+T["el botón recuerda su sitio"] = function(ns, WOW)
+    local button = _G[ADDON_NAME .. "Button"]
+    WOW.shift = true
+    button:Fire("OnDragStart")
+    WOW.shift = false
+    button:Fire("OnDragStop")
+    assert(type(ns.db.buttonPos) == "table" and ns.db.buttonPos[1], "sitio guardado")
 end
 
 T["shift + clic derecho borra la conversación"] = function(ns, WOW)
     Reset(ns)
     WOW.chat("CHAT_MSG_WHISPER", "hola", "Necro Psia")
-    WOW.slash("/hush")
+    WOW.slash("/pm")
     local frame = _G[ADDON_NAME .. "Frame"]
     local row = frame.rows[1]
     assert(row and row.key == "necro psia", "la fila es la conversación")
@@ -161,10 +210,10 @@ T["shift + clic derecho borra la conversación"] = function(ns, WOW)
     frame:Hide()
 end
 
-T["/hush mem dice la memoria de Hushbox y de WhisperMessenger si está"] = function(_, WOW)
+T["/pm mem dice la memoria de PocketMessenger y de WhisperMessenger si está"] = function(_, WOW)
     WOW.memory = { [ADDON_NAME] = 30, WhisperMessenger = 4000 }
     local count = #WOW.printed
-    WOW.slash("/hush", "mem")
+    WOW.slash("/pm", "mem")
     assert(#WOW.printed == count + 2, "dos líneas")
     assert(WOW.lastPrint():find("WhisperMessenger", 1, true), WOW.lastPrint())
     WOW.memory = {}

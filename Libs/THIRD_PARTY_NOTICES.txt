@@ -53,7 +53,7 @@ Primary source/documentation: https://github.com/tekkub/libdatabroker-1-1
 WhisperMessenger (F0rty_tw0), v2.2.2, MIT License.
 https://www.curseforge.com/wow/addons/whispermessenger
 
-Hushbox is a new, smaller addon written from scratch by GG Forge. It does not
+PocketMessenger is a new, smaller addon written from scratch by GG Forge. It does not
 bundle WhisperMessenger code; its design (one messenger window for whispers,
 hiding them from the chat window with a chat filter, online status and unread
 badges) is taken from WhisperMessenger, whose notice is kept here:

@@ -1,10 +1,10 @@
--- Hushbox - by GG Forge
+-- PocketMessenger - by GG Forge
 -- Las conversaciones guardadas, sin nada de interfaz (se prueba fuera del juego).
 --
 -- db.convs[clave] = { name, to, bn, class, last, unread, msgs = { {t, texto, dir}, ... } }
 --   clave: nombre en minúsculas sin el reino propio ("necro psia"), o "bn:" .. BattleTag.
 --   to: nombre al que se responde (tal como llega del chat). bn: BattleTag si es de Battle.net.
---   dir: 1 recibido, 2 enviado, 0 aviso de Hushbox (p. ej. "no entregado").
+--   dir: 1 recibido, 2 enviado, 0 aviso de PocketMessenger (p. ej. "no entregado").
 -- db.pending[clave] = { t, texto, to }: susurros de reclutamiento de GuildHerald que
 --   esperan respuesta; si el jugador contesta, pasan a la conversación.
 --

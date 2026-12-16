@@ -1,8 +1,8 @@
-# Hushbox
+# Pocket Messenger
 
 [English](README.md)
 
-Addon para WoW Forever (cliente 1.60, Interface 16001), hecho por [GG Forge](https://gg-forge.com/?ref=hushbox). En inglés, español y portugués. Sustituto ligero de WhisperMessenger.
+Addon para WoW Forever (cliente 1.60, Interface 16001), hecho por [GG Forge](https://gg-forge.com/?ref=pocketmessenger). En inglés, español y portugués. Sustituto ligero de WhisperMessenger.
 
 Todos tus susurros en una ventana pequeña:
 
@@ -10,20 +10,20 @@ Todos tus susurros en una ventana pequeña:
 - **Historial**: los últimos 60 mensajes de cada conversación, guardados 30 días sin actividad (como mucho 50 conversaciones).
 - **Estado en línea**: un punto verde o gris, sacado de tu lista de amigos, tu hermandad (con la ventana abierta), Battle.net y el último susurro ("no está conectado" cuando un susurro rebota).
 - **Responder desde la ventana**: escribe y pulsa Enter. Nunca se envía nada sin tu Enter.
-- **Aviso de no leídos**: un icono pequeño con la cuenta cuando llega un susurro con la ventana cerrada. Clic para leer. Shift + arrastrar lo mueve.
-- Por defecto los susurros solo salen en Hushbox, no en la ventana de chat (`/hush chat` los saca en las dos). Hushbox hace sonar el susurro.
+- **Botón flotante**, siempre en pantalla: un botón redondo de mensaje con los no leídos encima. Clic abre o cierra la ventana; Shift + arrastrar lo mueve (recuerda su sitio). Cuando llega un susurro con la ventana cerrada, una tarjeta pequeña a su lado enseña quién y qué (clic para leer, X para cerrarla; se va sola a los 20 s).
+- Por defecto los susurros solo salen en PocketMessenger, no en la ventana de chat (`/pm chat` los saca en las dos). PocketMessenger hace sonar el susurro.
 - **GuildHerald**: sus susurros de reclutamiento no entran en la lista hasta que el jugador contesta; entonces la conversación se abre con tu mensaje de reclutamiento arriba.
 - Los susurros que el juego marca como secretos (en algunas situaciones de combate o instancia) no se guardan y siguen saliendo en la ventana de chat.
 
 ## Comandos
-- `/hush` (o `/hushbox`) o el icono del minimapa: abre o cierra la ventana.
-- `/hush Nombre`: abre (o empieza) la conversación con ese jugador.
-- `/hush chat`: susurros también en la ventana de chat, o solo en Hushbox.
-- `/hush sound`: sonido sí o no.
-- `/hush herald`: ocultar los susurros de reclutamiento de GuildHerald hasta que el jugador conteste, o no.
-- `/hush badge`: el aviso de no leídos sí o no.
-- `/hush minimap`: muestra u oculta el icono del minimapa.
-- `/hush mem`: memoria que usa Hushbox (y WhisperMessenger, si está cargado).
+- `/pm` (o `/pocketmessenger`) o el icono del minimapa: abre o cierra la ventana.
+- `/pm Nombre`: abre (o empieza) la conversación con ese jugador.
+- `/pm chat`: susurros también en la ventana de chat, o solo en PocketMessenger.
+- `/pm sound`: sonido sí o no.
+- `/pm herald`: ocultar los susurros de reclutamiento de GuildHerald hasta que el jugador conteste, o no.
+- `/pm button`: muestra u oculta el botón flotante.
+- `/pm minimap`: muestra u oculta el icono del minimapa.
+- `/pm mem`: memoria que usa PocketMessenger (y WhisperMessenger, si está cargado).
 - En la lista, Shift + clic derecho borra una conversación.
 
 ## Ligero

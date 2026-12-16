@@ -204,7 +204,7 @@ function WOW.find(root, test)
 end
 
 ------------------------------------------------------------------------
--- Chat, susurros y estado de los jugadores (para Hushbox)
+-- Chat, susurros y estado de los jugadores (para PocketMessenger)
 ------------------------------------------------------------------------
 
 -- Un valor secreto del juego: no se puede comparar. En el mock es una tabla marcada.

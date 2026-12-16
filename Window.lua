@@ -1,4 +1,4 @@
--- Hushbox - by GG Forge
+-- PocketMessenger - by GG Forge
 -- La ventana: lista de conversaciones a la izquierda (estado y no leídos) y, a la
 -- derecha, el historial y la caja para responder. Se crea al abrirla por primera
 -- vez y solo se repinta con ella abierta. Enviar necesita que el jugador pulse
@@ -24,9 +24,13 @@ local GRAY = "|cff808080"
 
 local function ClassColor(class)
     local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
-    if c then return string.format("|cff%02x%02x%02x", c.r * 255, c.g * 255, c.b * 255) end
+    if c then
+        local function Byte(v) return math.floor(v * 255 + 0.5) end
+        return string.format("|cff%02x%02x%02x", Byte(c.r), Byte(c.g), Byte(c.b))
+    end
     return "|cffffffff"
 end
+ns.ClassColor = ClassColor
 
 local function WhisperColor(kind)
     local info = ChatTypeInfo and ChatTypeInfo[kind]
@@ -172,7 +176,7 @@ function Window.Select(key)
         ShowConversation()
         RefreshList()
     end
-    ns.UpdateBadge()
+    ns.UpdateUnread()
 end
 
 -- Un mensaje nuevo en la conversación abierta se añade sin repintar el historial.

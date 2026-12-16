@@ -1,4 +1,4 @@
--- Hushbox - by GG Forge
+-- PocketMessenger - by GG Forge
 -- Recoge los susurros (solo eventos de chat, nada por fotograma), los guarda por
 -- persona, decide si salen también en la ventana de chat, envía las respuestas
 -- que el jugador escribe y pulsa con Enter, y enseña el aviso de no leídos.
@@ -24,7 +24,6 @@ local online = {}   -- clave -> true/false según el último susurro (no se guar
 local guildOnline   -- clave -> true/false, leído del gremio con la ventana abierta
 local bnLive = {}   -- clave -> identificador de Battle.net de esta sesión (false: no está)
 local sending = {}  -- destinatario -> { clave, texto } de lo enviado hace menos de 5 s
-local badge
 local lastSound = -SOUND_GAP
 
 local function Print(msg)
@@ -76,59 +75,14 @@ local function IsHerald(target, now)
 end
 
 ------------------------------------------------------------------------
--- Aviso de no leídos (se crea la primera vez que hace falta)
+-- No leídos: el texto del icono del minimapa y el contador del botón flotante.
 ------------------------------------------------------------------------
 
-local function SaveBadgePlace(self)
-    self:StopMovingOrSizing()
-    local point, _, relPoint, x, y = self:GetPoint()
-    db.badgePos = { point, relPoint, x, y }
-end
-
-local function CreateBadge()
-    local b = CreateFrame("Button", ADDON .. "Badge", UIParent)
-    b:SetSize(30, 30)
-    b:SetFrameStrata("MEDIUM")
-    b:SetClampedToScreen(true)
-    b:SetMovable(true)
-    b:RegisterForDrag("LeftButton")
-    if db.badgePos then
-        b:SetPoint(db.badgePos[1], UIParent, db.badgePos[2], db.badgePos[3], db.badgePos[4])
-    else
-        b:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -230, -200)
-    end
-    local icon = b:CreateTexture(nil, "ARTWORK")
-    icon:SetAllPoints()
-    icon:SetTexture(Brand.MEDIA .. "Icon")
-    b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-    b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
-    b.count:SetPoint("BOTTOMRIGHT", 2, -2)
-    b:SetScript("OnDragStart", function(self) if IsShiftKeyDown() then self:StartMoving() end end)
-    b:SetScript("OnDragStop", SaveBadgePlace)
-    b:SetScript("OnClick", function() Window.Open() end)
-    b:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:AddLine(ADDON)
-        GameTooltip:AddLine(string.format(L.UNREAD, Store.Unread(db)), 1, 1, 1)
-        GameTooltip:AddLine(L.BADGE_TIP, 0.8, 0.8, 0.8, true)
-        GameTooltip:Show()
-    end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    b:Hide()
-    return b
-end
-
-function ns.UpdateBadge()
+function ns.UpdateUnread()
     if not db then return end
     local n = Store.Unread(db)
     if ns.launcher then ns.launcher.text = n > 0 and (ADDON .. " (" .. n .. ")") or ADDON end
-    if db.badge and n > 0 and not Window.IsOpen() then
-        badge = badge or CreateBadge()
-        badge.count:SetText(n)
-        badge:Show()
-    elseif badge then
-        badge:Hide()
-    end
+    ns.Button.Update(n)
 end
 
 ------------------------------------------------------------------------
@@ -202,7 +156,7 @@ end
 function ns.Closed()
     for _, e in ipairs(OPEN_EVENTS) do pcall(events.UnregisterEvent, events, e) end
     guildOnline = nil
-    ns.UpdateBadge()
+    ns.UpdateUnread()
 end
 
 ------------------------------------------------------------------------
@@ -210,7 +164,7 @@ end
 ------------------------------------------------------------------------
 
 -- Sin la ventana de chat, el juego no suena ni hace parpadear el icono: lo hace
--- Hushbox. (No toca a quién responde la tecla R: escribir en las variables del
+-- PocketMessenger. (No toca a quién responde la tecla R: escribir en las variables del
 -- chat del juego lo "contaminaría" y podría bloquear tus envíos en combate.)
 local function Alert()
     if db.sound and GetTime() - lastSound >= SOUND_GAP and SOUNDKIT and SOUNDKIT.TELL_MESSAGE then
@@ -247,7 +201,8 @@ local function OnWhisper(event, text, sender, guid, bnid)
     Store.Release(db, key, conv)
     local m = Store.Add(conv, now, text, out and Store.OUT or Store.IN, Window.Reading(key))
     Window.Added(key, m)
-    ns.UpdateBadge()
+    if not out then ns.Button.Toast(key, conv, text) end
+    ns.UpdateUnread()
 end
 
 -- Filtro de la ventana de chat del juego: true = no lo enseña allí. Se llama una
@@ -319,7 +274,7 @@ end
 -- Conversaciones a mano
 ------------------------------------------------------------------------
 
--- /hush Nombre: abre (o empieza) la conversación con ese jugador.
+-- /pm Nombre: abre (o empieza) la conversación con ese jugador.
 local function Talk(name)
     local key = Store.Key(name)
     Store.Open(db, key, Ambiguate and Ambiguate(name, "none") or name, name, GetServerTime())
@@ -332,7 +287,7 @@ function ns.Delete(key)
     db.convs[key] = nil
     Print(string.format(L.DELETED, conv.name))
     Window.Refresh()
-    ns.UpdateBadge()
+    ns.UpdateUnread()
 end
 
 ------------------------------------------------------------------------
@@ -380,15 +335,15 @@ end
 -- Eventos: solo ADDON_LOADED al principio; el resto después de cargar.
 ------------------------------------------------------------------------
 
-local DEFAULTS = { chat = false, sound = true, herald = true, badge = true }
+local DEFAULTS = { chat = false, sound = true, herald = true, button = true }
 
 local function Place(p)
     return type(p) == "table" and type(p[1]) == "string" and type(p[3]) == "number" and type(p[4]) == "number"
 end
 
 local function LoadSettings()
-    HushboxDB = type(HushboxDB) == "table" and HushboxDB or {}
-    db = HushboxDB
+    PocketMessengerDB = type(PocketMessengerDB) == "table" and PocketMessengerDB or {}
+    db = PocketMessengerDB
     for key, value in pairs(DEFAULTS) do
         if type(db[key]) ~= "boolean" then db[key] = value end
     end
@@ -396,7 +351,7 @@ local function LoadSettings()
         if type(db[key]) ~= "table" then db[key] = {} end
     end
     if not Place(db.pos) then db.pos = nil end
-    if not Place(db.badgePos) then db.badgePos = nil end
+    if not Place(db.buttonPos) then db.buttonPos = nil end
     if type(db.size) ~= "table" or type(db.size[1]) ~= "number" or type(db.size[2]) ~= "number" then db.size = nil end
     Store.Prune(db, GetServerTime())
     ns.db = db
@@ -417,7 +372,7 @@ events:SetScript("OnEvent", function(self, event, ...)
         CreateMinimapIcon()
         AddFilters()
         for _, e in ipairs(WHISPER_EVENTS) do pcall(self.RegisterEvent, self, e) end
-        ns.UpdateBadge()
+        ns.UpdateUnread()
     else
         local text, sender = ...
         OnWhisper(event, text, sender, (select(12, ...)), (select(13, ...)))
@@ -428,7 +383,7 @@ end)
 -- Comandos
 ------------------------------------------------------------------------
 
--- Memoria de Hushbox (y de WhisperMessenger si está cargado), para comparar.
+-- Memoria de PocketMessenger (y de WhisperMessenger si está cargado), para comparar.
 local function Memory()
     local update = UpdateAddOnMemoryUsage
     local get = GetAddOnMemoryUsage or (C_AddOns and C_AddOns.GetAddOnMemoryUsage)
@@ -445,12 +400,12 @@ local SWITCHES = {
     chat = { "CHAT_ON", "CHAT_OFF" },
     sound = { "SOUND_ON", "SOUND_OFF" },
     herald = { "HERALD_ON", "HERALD_OFF" },
-    badge = { "BADGE_ON", "BADGE_OFF" },
+    button = { "BUTTON_ON", "BUTTON_OFF" },
 }
 
-SLASH_HUSHBOX1 = "/hush"
-SLASH_HUSHBOX2 = "/hushbox"
-SlashCmdList.HUSHBOX = function(msg)
+SLASH_POCKETMESSENGER1 = "/pm"
+SLASH_POCKETMESSENGER2 = "/pocketmessenger"
+SlashCmdList.POCKETMESSENGER = function(msg)
     if not db then return end
     msg = strtrim(msg or "")
     local cmd = strlower(msg)
@@ -460,7 +415,7 @@ SlashCmdList.HUSHBOX = function(msg)
     elseif switch then
         db[cmd] = not db[cmd]
         Print(L[db[cmd] and switch[1] or switch[2]])
-        ns.UpdateBadge()
+        ns.UpdateUnread()
     elseif cmd == "minimap" then
         ToggleMinimapIcon()
     elseif cmd == "mem" then
