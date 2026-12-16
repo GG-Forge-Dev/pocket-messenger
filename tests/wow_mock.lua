@@ -281,3 +281,27 @@ function GetAddOnMemoryUsage(name) return WOW.memory[name] or 0 end
 WOW.itemRefs = {}
 function SetItemRef(link, text, button, frame) table.insert(WOW.itemRefs, { link, text, button, frame }) end
 function IsModifiedClick() return WOW.shift == true end
+
+-- Menú contextual: WOW.menu = { title, buttons = { { texto, función } } } del último abierto.
+MenuUtil = {
+    CreateContextMenu = function(owner, generator)
+        local menu = { owner = owner, buttons = {} }
+        local root = {
+            CreateTitle = function(_, text) menu.title = text end,
+            CreateButton = function(_, text, fn) table.insert(menu.buttons, { text, fn }) end,
+        }
+        generator(owner, root)
+        WOW.menu = menu
+    end,
+}
+WOW.invited, WOW.friendsAdded, WOW.ignored = {}, {}, {}
+C_PartyInfo = { InviteUnit = function(name) table.insert(WOW.invited, name) end }
+C_FriendList.AddFriend = function(name) table.insert(WOW.friendsAdded, name) end
+C_FriendList.AddOrDelIgnore = function(name) WOW.ignored[name] = not WOW.ignored[name] or nil end
+C_FriendList.IsOnIgnoredList = function(name) return WOW.ignored[name] == true end
+-- Busca en el último menú el botón con ese texto.
+function WOW.menuButton(text)
+    for _, b in ipairs(WOW.menu and WOW.menu.buttons or {}) do
+        if b[1] == text then return b[2] end
+    end
+end

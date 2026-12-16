@@ -379,13 +379,16 @@ local function CreateMainFrame()
     history:SetFading(false)
     history:SetMaxLines(Store.MAX_MSGS)
     history:SetHyperlinksEnabled(true)
-    -- Enlaces como en el chat. Clic izquierdo en el nombre: responder aquí mismo.
-    -- El marco que se pasa es el chat del juego: la opción "Susurrar" del menú
-    -- busca allí su caja de texto.
+    -- Nombre del jugador: clic izquierdo, responder aquí; clic derecho, el menú de
+    -- PocketMessenger (no el del juego, que abierto desde un addon da errores).
+    -- El resto de enlaces (objetos, hechizos...) se abren como en el chat.
     history:SetScript("OnHyperlinkClick", function(_, link, text, button)
-        local isPlayer = link:match("^player:") or link:match("^BNplayer:")
-        if isPlayer and button == "LeftButton" and not (IsModifiedClick and IsModifiedClick()) then
-            frame.box:SetFocus()
+        if link:match("^player:") or link:match("^BNplayer:") then
+            if button == "RightButton" then
+                ns.PlayerMenu(selected, View(selected))
+            elseif button == "LeftButton" then
+                frame.box:SetFocus()
+            end
         elseif SetItemRef then
             SetItemRef(link, text, button, DEFAULT_CHAT_FRAME)
         end
@@ -456,8 +459,45 @@ function Window.Toggle()
     frame:SetShown(not frame:IsShown())
 end
 
-function Window.Open(key)
+function Window.Open(key, focus)
     frame = frame or CreateMainFrame()
     if key then selected = key end
     if frame:IsShown() then Window.Select(selected) else frame:Show() end
+    if focus and frame.box:IsShown() then frame.box:SetFocus() end
+end
+
+-- Caja con un texto listo para Ctrl+C (los addons no pueden usar el portapapeles).
+local copyBox
+function Window.Copy(text)
+    frame = frame or CreateMainFrame()
+    if not frame:IsShown() then frame:Show() end
+    if not copyBox then
+        copyBox = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
+        copyBox:SetSize(200, 20)
+        copyBox:SetPoint("TOPRIGHT", -30, -TOP - 12)
+        copyBox:SetAutoFocus(false)
+        copyBox:SetFrameLevel(frame.history:GetFrameLevel() + 5)
+        local hint = copyBox:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        hint:SetPoint("TOPLEFT", copyBox, "BOTTOMLEFT", -4, -2)
+        hint:SetText(L.COPY)
+        local function Close(self)
+            self:ClearFocus()
+            self:Hide()
+        end
+        copyBox:SetScript("OnEscapePressed", Close)
+        copyBox:SetScript("OnEnterPressed", Close)
+        copyBox:SetScript("OnEditFocusLost", Close)
+        copyBox:SetScript("OnTextChanged", function(self, userInput)
+            if userInput then
+                self:SetText(self.value)
+                self:HighlightText()
+            end
+        end)
+        frame.copy = copyBox
+    end
+    copyBox.value = text
+    copyBox:SetText(text)
+    copyBox:Show()
+    copyBox:SetFocus()
+    copyBox:HighlightText()
 end

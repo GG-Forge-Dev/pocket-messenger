@@ -41,7 +41,7 @@ T["la marca enseña la web de GG Forge para copiar"] = function(ns, WOW)
     assert(credit, "falta el crédito 'Desarrollado por GG Forge'")
     credit:Click()
     local box = WOW.find(credit, function(o) return o.kind == "EditBox" end)
-        or WOW.find(frame, function(o) return o.kind == "EditBox" and o ~= frame.box end)
+        or WOW.find(frame, function(o) return o.kind == "EditBox" and o ~= frame.box and o ~= frame.copy end)
     assert(box and box:IsShown(), "la caja con la web debería verse")
     local url = box:GetText()
     assert(url:match("^https://gg%-forge%.com/") and url:match("%?ref=" .. ADDON_NAME:lower() .. "$"), url)
@@ -195,19 +195,39 @@ end
 
 T["clic derecho en la lista abre el menú del jugador"] = function(ns, WOW)
     Reset(ns)
+    local L = ns.L
     WOW.chat("CHAT_MSG_WHISPER", "hola", "Naifer Trn")
     WOW.slash("/pm")
     local frame = _G[ADDON_NAME .. "Frame"]
     local row = frame.rows[1]
-    local before = #WOW.itemRefs
+    WOW.menu = nil
+    local refs = #WOW.itemRefs
     row:Click("RightButton")
-    local ref = WOW.itemRefs[#WOW.itemRefs]
-    assert(#WOW.itemRefs == before + 1, "abre el menú")
-    assert(ref[1] == "player:Naifer Trn" and ref[3] == "RightButton", "menú de ese jugador: " .. tostring(ref[1]))
-    assert(ref[4] == DEFAULT_CHAT_FRAME, "con el chat del juego, para que Susurrar funcione")
+    assert(WOW.menu and WOW.menu.title == "Naifer Trn", "menú propio con el nombre")
+    assert(#WOW.itemRefs == refs, "no abre el menú del juego (daría error de función protegida)")
     assert(ns.db.convs["naifer trn"], "no borra nada")
+    WOW.menuButton(L.MENU_INVITE)()
+    assert(WOW.invited[#WOW.invited] == "Naifer Trn", "invitar")
+    WOW.menuButton(L.MENU_FRIEND)()
+    assert(WOW.friendsAdded[#WOW.friendsAdded] == "Naifer Trn", "añadir amigo")
+    WOW.menuButton(L.MENU_IGNORE)()
+    assert(WOW.ignored["Naifer Trn"], "ignorar")
+    row:Click("RightButton")
+    assert(WOW.menuButton(L.MENU_UNIGNORE), "si ya está ignorado, ofrece dejar de ignorar")
+    WOW.menuButton(L.MENU_UNIGNORE)()
+    WOW.menuButton(L.MENU_COPY)()
+    assert(frame.copy:IsShown() and frame.copy:GetText() == "Naifer Trn" and frame.copy:HasFocus(), "caja para copiar")
+    frame.copy:SetText("otra cosa")
+    frame.copy:Fire("OnTextChanged", true)
+    assert(frame.copy:GetText() == "Naifer Trn", "el nombre no se puede cambiar")
+    frame.copy:Fire("OnEscapePressed")
+    assert(not frame.copy:IsShown(), "Escape la cierra")
+    frame.box:ClearFocus()
+    WOW.menuButton(L.MENU_WHISPER)()
+    assert(frame.box:HasFocus(), "susurrar: responder en la ventana")
+    frame.box:ClearFocus()
     row:Click("LeftButton")
-    assert(#WOW.itemRefs == before + 1 and frame.box:HasFocus(), "clic izquierdo sigue abriendo la conversación")
+    assert(frame.box:HasFocus(), "clic izquierdo sigue abriendo la conversación")
     frame.box:ClearFocus()
     frame:Hide()
 end
@@ -219,16 +239,15 @@ T["el nombre de cada mensaje es un enlace de jugador"] = function(ns, WOW)
     local frame = _G[ADDON_NAME .. "Frame"]
     local line = frame.history.lines[#frame.history.lines]
     assert(line:find("|Hplayer:Erian Draein|h[", 1, true), line)
-    local before = #WOW.itemRefs
+    local refs = #WOW.itemRefs
+    WOW.menu = nil
     frame.history:Fire("OnHyperlinkClick", "player:Erian Draein", "[Erian Draein]", "RightButton")
-    local ref = WOW.itemRefs[#WOW.itemRefs]
-    assert(#WOW.itemRefs == before + 1 and ref[1] == "player:Erian Draein" and ref[3] == "RightButton"
-        and ref[4] == DEFAULT_CHAT_FRAME, "clic derecho: menú del jugador")
+    assert(WOW.menu and WOW.menu.title == "Erian Draein" and #WOW.itemRefs == refs, "clic derecho: menú propio")
     frame.history:Fire("OnHyperlinkClick", "player:Erian Draein", "[Erian Draein]", "LeftButton")
-    assert(#WOW.itemRefs == before + 1 and frame.box:HasFocus(), "clic izquierdo: responder aquí")
+    assert(#WOW.itemRefs == refs and frame.box:HasFocus(), "clic izquierdo: responder aquí")
     frame.box:ClearFocus()
     frame.history:Fire("OnHyperlinkClick", "item:19019", "[Thunderfury]", "LeftButton")
-    assert(#WOW.itemRefs == before + 2 and WOW.itemRefs[#WOW.itemRefs][1] == "item:19019", "otros enlaces, como en el chat")
+    assert(#WOW.itemRefs == refs + 1 and WOW.itemRefs[#WOW.itemRefs][1] == "item:19019", "otros enlaces, como en el chat")
     frame:Hide()
 end
 

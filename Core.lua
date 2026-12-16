@@ -281,12 +281,15 @@ function ns.Send(key, text)
 end
 
 ------------------------------------------------------------------------
--- Menú del jugador: el mismo enlace "player:" que crea el chat del juego, así que
--- el menú (susurrar, invitar, añadir amigo, ignorar...) es el del juego.
+-- Menú del jugador. Es propio: el del juego, abierto desde un addon, queda
+-- "contaminado" y sus opciones protegidas (Copiar nombre) dan error. Aquí solo
+-- hay llamadas permitidas a los addons (comprobado en el API de Forever 1.60.1),
+-- con los textos del propio juego.
 ------------------------------------------------------------------------
 
--- Datos del enlace ("player:Nombre" o "BNplayer:Nombre:id:0:BN_WHISPER:Nombre"),
--- o nada si no se puede (un amigo de Battle.net que no está en tu lista).
+-- Datos del enlace de jugador que se pone en el nombre de cada mensaje
+-- ("player:Nombre" o "BNplayer:Nombre:id:0:BN_WHISPER:Nombre"), o nada si no se
+-- puede (un amigo de Battle.net que no está en tu lista).
 function ns.PlayerRef(key, conv)
     if not conv.bn then return conv.to and ("player:" .. conv.to) end
     local id = BNetID(key, conv)
@@ -297,9 +300,39 @@ function ns.PlayerRef(key, conv)
     return ("BNplayer:%s:%d:0:BN_WHISPER:%s"):format(name, id, name)
 end
 
+local function Text(global, fallback) return _G[global] or L[fallback] end
+
+-- Las opciones del menú: { texto, función }. Separado para poder probarlo.
+function ns.MenuOptions(key, conv)
+    local options = {
+        { Text("WHISPER", "MENU_WHISPER"), function() Window.Open(key, true) end },
+    }
+    local to = conv.to
+    if not conv.bn and to then
+        if C_PartyInfo and C_PartyInfo.InviteUnit then
+            options[#options + 1] = { Text("PARTY_INVITE", "MENU_INVITE"), function() C_PartyInfo.InviteUnit(to) end }
+        end
+        if C_FriendList and C_FriendList.AddFriend then
+            options[#options + 1] = { Text("ADD_FRIEND", "MENU_FRIEND"), function() C_FriendList.AddFriend(to) end }
+        end
+        if C_FriendList and C_FriendList.AddOrDelIgnore then
+            local ignored = C_FriendList.IsOnIgnoredList and C_FriendList.IsOnIgnoredList(to)
+            local label = ignored == true and Text("IGNORE_REMOVE", "MENU_UNIGNORE") or Text("IGNORE", "MENU_IGNORE")
+            options[#options + 1] = { label, function() C_FriendList.AddOrDelIgnore(to) end }
+        end
+    end
+    local copy = conv.bn or (Ambiguate and to and Ambiguate(to, "none")) or conv.name
+    options[#options + 1] = { Text("COPY_CHARACTER_NAME", "MENU_COPY"), function() Window.Copy(copy) end }
+    return options
+end
+
 function ns.PlayerMenu(key, conv)
-    local ref = ns.PlayerRef(key, conv)
-    if ref and SetItemRef then SetItemRef(ref, "[" .. conv.name .. "]", "RightButton", DEFAULT_CHAT_FRAME) end
+    if not MenuUtil or not MenuUtil.CreateContextMenu then return end
+    local options = ns.MenuOptions(key, conv)
+    MenuUtil.CreateContextMenu(UIParent, function(_, root)
+        root:CreateTitle(conv.name)
+        for _, o in ipairs(options) do root:CreateButton(o[1], o[2]) end
+    end)
 end
 
 ------------------------------------------------------------------------

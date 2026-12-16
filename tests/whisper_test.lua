@@ -135,6 +135,9 @@ T["Battle.net: conversación por BattleTag, respuesta y estado"] = function(ns, 
     assert(ns.Send("bn:amigo#1234", "hola"), "se envía")
     local s = WOW.bnSent[#WOW.bnSent]
     assert(s[1] == 7 and s[2] == "hola", "al identificador de Battle.net")
+    local labels = {}
+    for _, o in ipairs(ns.MenuOptions("bn:amigo#1234", conv)) do labels[#labels + 1] = o[1] end
+    assert(#labels == 2 and labels[1] == ns.L.MENU_WHISPER and labels[2] == ns.L.MENU_COPY, "Battle.net: susurrar y copiar")
     local ref = ns.PlayerRef("bn:amigo#1234", conv)
     assert(ref and ref:match("^BNplayer:[^:]+:7:"), "enlace de Battle.net para el menú: " .. tostring(ref))
     WOW.bnet[7].isOnline = false
