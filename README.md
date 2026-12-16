@@ -12,7 +12,7 @@ Every whisper in one small window:
 - **Reply from the window**: type and press Enter. Nothing is ever sent without your Enter.
 - **Floating button**, always on screen: a round message button with the unread count on top. Click it to open or close the window; Shift + drag moves it (it remembers its place). When a whisper arrives with the window closed, a small card next to it shows who and what (click it to read, X to close; it goes away by itself after 20 s).
 - By default whispers only show in PocketMessenger, not in the chat window (`/pm chat` shows them in both). PocketMessenger plays the whisper sound itself.
-- **GuildHerald**: its recruiting whispers stay out of the list until the player answers; then the conversation opens with your recruiting message on top.
+- **GuildHerald**: its recruiting whispers go to a **Recruiting** section below your conversations (greyed out, click to fold), for 24 hours. If the player answers, or you write to them, it becomes a normal conversation with your recruiting message on top.
 - Whispers the game marks as secret (in some combat or instance situations) are not stored and still show in the chat window.
 
 ## Commands
@@ -20,7 +20,7 @@ Every whisper in one small window:
 - `/pm Name`: open (or start) the conversation with that player.
 - `/pm chat`: whispers also in the chat window, or only in PocketMessenger.
 - `/pm sound`: sound on or off.
-- `/pm herald`: hide GuildHerald recruiting whispers until the player answers, or not.
+- `/pm herald`: GuildHerald recruiting whispers in their own section, or mixed with the rest.
 - `/pm button`: show or hide the floating button.
 - `/pm minimap`: show or hide the minimap icon.
 - `/pm mem`: memory used by PocketMessenger (and WhisperMessenger, if loaded).

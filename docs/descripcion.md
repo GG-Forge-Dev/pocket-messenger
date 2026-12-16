@@ -20,7 +20,7 @@ Never lose a whisper again, without the weight. **PocketMessenger** puts every w
 2. Click the button, the card, the minimap icon or type `/pm`: the conversation opens, with a green dot if the player is online.
 3. Type and press Enter to answer. Nothing is ever sent without your Enter.
 
-Recruiting with **GuildHerald**? Its whispers stay out of the list until the player answers.
+Recruiting with **GuildHerald**? Its whispers go to their own Recruiting section for 24 hours, so they never bury your real conversations.
 
 ## Commands
 

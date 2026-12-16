@@ -189,9 +189,11 @@ local function OnWhisper(event, text, sender, guid, bnid)
     if tag then bnLive[key] = bnid end
     if not out and not db.chat then Alert() end
 
-    -- Reclutamiento de GuildHerald a alguien sin conversación: espera respuesta.
+    -- Reclutamiento de GuildHerald a alguien sin conversación: va a la sección de
+    -- reclutamiento hasta que conteste.
     if out and db.herald and to and not db.convs[key] and not db.pending[key] and IsHerald(to, now) then
-        Store.Hold(db, key, now, text, to)
+        Store.Hold(db, key, now, text, to, ClassOf(guid))
+        Window.Refresh()
         return
     end
 
@@ -253,6 +255,14 @@ end
 -- La llama la caja de texto al pulsar Enter. Devuelve true si se envió.
 function ns.Send(key, text)
     local conv = db.convs[key]
+    local p = db.pending[key]
+    if not conv and p and text ~= "" then
+        -- Le escribes a alguien de la sección de reclutamiento: pasa a conversación.
+        conv = Store.Open(db, key, Ambiguate and Ambiguate(p[3], "none") or p[3], p[3], GetServerTime())
+        conv.class = p[4]
+        Store.Release(db, key, conv)
+        Window.Refresh()
+    end
     if not conv or text == "" then return false end
     if conv.bn then
         local id = BNetID(key, conv)
@@ -304,9 +314,9 @@ local function Talk(name)
 end
 
 function ns.Delete(key)
-    local conv = db.convs[key]
+    local conv = db.convs[key] or db.pending[key] and Store.PendingView(db.pending[key])
     if not conv then return end
-    db.convs[key] = nil
+    db.convs[key], db.pending[key] = nil, nil
     Print(string.format(L.DELETED, conv.name))
     Window.Refresh()
     ns.UpdateUnread()
@@ -375,6 +385,13 @@ local function LoadSettings()
     if not Place(db.pos) then db.pos = nil end
     if not Place(db.buttonPos) then db.buttonPos = nil end
     if type(db.size) ~= "table" or type(db.size[1]) ~= "number" or type(db.size[2]) ~= "number" then db.size = nil end
+    -- Una sola vez: lo guardado cuando el addon se llamaba Hushbox (Import.lua, que
+    -- no viene con el addon publicado).
+    if ns.import and not db.imported then
+        Store.Merge(db, ns.import)
+        db.imported = true
+    end
+    ns.import = nil
     Store.Prune(db, GetServerTime())
     ns.db = db
 end

@@ -12,7 +12,7 @@ Todos tus susurros en una ventana pequeña:
 - **Responder desde la ventana**: escribe y pulsa Enter. Nunca se envía nada sin tu Enter.
 - **Botón flotante**, siempre en pantalla: un botón redondo de mensaje con los no leídos encima. Clic abre o cierra la ventana; Shift + arrastrar lo mueve (recuerda su sitio). Cuando llega un susurro con la ventana cerrada, una tarjeta pequeña a su lado enseña quién y qué (clic para leer, X para cerrarla; se va sola a los 20 s).
 - Por defecto los susurros solo salen en PocketMessenger, no en la ventana de chat (`/pm chat` los saca en las dos). PocketMessenger hace sonar el susurro.
-- **GuildHerald**: sus susurros de reclutamiento no entran en la lista hasta que el jugador contesta; entonces la conversación se abre con tu mensaje de reclutamiento arriba.
+- **GuildHerald**: sus susurros de reclutamiento van a una sección **Reclutamiento** debajo de tus conversaciones (en gris, se pliega con un clic), durante 24 horas. Si el jugador contesta, o le escribes tú, pasa a ser una conversación normal con tu mensaje de reclutamiento arriba.
 - Los susurros que el juego marca como secretos (en algunas situaciones de combate o instancia) no se guardan y siguen saliendo en la ventana de chat.
 
 ## Comandos
@@ -20,7 +20,7 @@ Todos tus susurros en una ventana pequeña:
 - `/pm Nombre`: abre (o empieza) la conversación con ese jugador.
 - `/pm chat`: susurros también en la ventana de chat, o solo en PocketMessenger.
 - `/pm sound`: sonido sí o no.
-- `/pm herald`: ocultar los susurros de reclutamiento de GuildHerald hasta que el jugador conteste, o no.
+- `/pm herald`: los susurros de reclutamiento de GuildHerald en su propia sección, o mezclados con el resto.
 - `/pm button`: muestra u oculta el botón flotante.
 - `/pm minimap`: muestra u oculta el icono del minimapa.
 - `/pm mem`: memoria que usa PocketMessenger (y WhisperMessenger, si está cargado).

@@ -232,6 +232,52 @@ T["el nombre de cada mensaje es un enlace de jugador"] = function(ns, WOW)
     frame:Hide()
 end
 
+T["los reclutamientos se ven 24 h en su propia sección"] = function(ns, WOW)
+    Reset(ns)
+    local text = "¡Hola! <The Fallen Empire> recluta"
+    _G.GuildHeraldDB = { guilds = { G = { whisper = { sent = { ["Sor Rona"] = WOW.now, ["Nel Fran"] = WOW.now } } } } }
+    WOW.chat("CHAT_MSG_WHISPER", "hola", "Erian Draein")
+    WOW.chat("CHAT_MSG_WHISPER_INFORM", text, "Sor Rona")
+    WOW.chat("CHAT_MSG_WHISPER_INFORM", text, "Nel Fran")
+    _G.GuildHeraldDB = nil
+    assert(not ns.db.convs["sor rona"], "no es una conversación todavía")
+    WOW.slash("/pm")
+    local frame = _G[ADDON_NAME .. "Frame"]
+    local rows = frame.rows
+    assert(rows[1].kind == "conv" and rows[1].key == "erian draein", "primero las conversaciones")
+    assert(rows[2].kind == "head" and rows[2].name:GetText():find("(2)", 1, true), "luego la sección con cuántos hay")
+    assert(rows[3].kind == "pending" and rows[4].kind == "pending", "y los reclutamientos")
+    -- Abrir uno enseña tu mensaje y deja escribirle.
+    local row = rows[3]
+    local key = row.key
+    row:Click("LeftButton")
+    assert(frame.history.lines[1]:find(text, 1, true) and frame.box:IsShown(), "se ve tu mensaje")
+    frame.box:SetText("¿te interesa?")
+    frame.box:Fire("OnEnterPressed")
+    assert(ns.db.convs[key] and not ns.db.pending[key], "escribirle lo pasa a conversación")
+    assert(ns.db.convs[key].msgs[1][2] == text, "con el reclutamiento delante")
+    frame.box:ClearFocus()
+    assert(rows[1].kind == "conv" and rows[2].kind == "conv", "ya está con las conversaciones")
+    -- Plegar la sección.
+    local head = rows[3]
+    assert(head.kind == "head" and head.name:GetText():find("(1)", 1, true), "queda uno")
+    head:Click("LeftButton")
+    assert(ns.db.recruitsFolded and not (rows[4] and rows[4]:IsShown()), "plegada")
+    head:Click("LeftButton")
+    assert(not ns.db.recruitsFolded and rows[4]:IsShown() and rows[4].kind == "pending", "desplegada")
+    -- Shift + clic derecho lo quita.
+    WOW.shift = true
+    rows[4]:Click("RightButton")
+    WOW.shift = false
+    assert(not next(ns.db.pending), "borrado")
+    -- Pasadas 24 h ya no se enseña.
+    ns.db.pending.viejo = { WOW.now - ns.Store.PENDING_TTL - 1, text, "Viejo" }
+    frame:Hide()
+    WOW.slash("/pm")
+    for _, r in ipairs(rows) do assert(not (r:IsShown() and r.key == "viejo"), "caducado fuera") end
+    frame:Hide()
+end
+
 T["shift + clic derecho borra la conversación"] = function(ns, WOW)
     Reset(ns)
     WOW.chat("CHAT_MSG_WHISPER", "hola", "Necro Psia")

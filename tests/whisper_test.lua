@@ -148,4 +148,21 @@ T["los amigos dicen si están conectados"] = function(ns, WOW)
     assert(ns.Status("necro psia", ns.db.convs["necro psia"]) == false, "la lista de amigos manda")
 end
 
+T["los datos de Hushbox se añaden sin pisar lo que hay"] = function(ns, WOW)
+    Reset(ns, WOW)
+    local db = ns.db
+    db.convs.ya = { name = "Ya", last = WOW.now, unread = 0, msgs = { { WOW.now, "nuevo", 1 } } }
+    ns.Store.Merge(db, {
+        convs = {
+            ya = { name = "Ya", last = WOW.now, unread = 0, msgs = { { WOW.now, "viejo", 1 } } },
+            otra = { name = "Otra", last = WOW.now, unread = 0, msgs = { { WOW.now, "hola", 1 } } },
+        },
+        pending = { otra = { WOW.now, "recluta", "Otra" }, sola = { WOW.now, "recluta", "Sola" } },
+    })
+    assert(db.convs.ya.msgs[1][2] == "nuevo", "no pisa")
+    assert(db.convs.otra and db.pending.sola, "añade lo que falta")
+    assert(not db.pending.otra, "no duplica en pendientes lo que ya es conversación")
+    ns.Store.Merge(db, "basura")
+end
+
 return T

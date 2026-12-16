@@ -68,25 +68,78 @@ local function Header(conv)
 end
 
 ------------------------------------------------------------------------
--- Lista de conversaciones
+-- Lista: conversaciones arriba y, debajo, la sección de reclutamiento
+-- (susurros de GuildHerald sin respuesta, 24 h), que se pliega con un clic.
 ------------------------------------------------------------------------
+
+local pendingList = {}
+local entries = {} -- filas de la lista: { kind = "conv" | "head" | "pending", key, conv }
+
+-- La conversación de una clave: la guardada o, si es un reclutamiento pendiente,
+-- una vista de solo lectura con tu mensaje.
+local function View(key)
+    if not key then return end
+    local db = ns.db
+    if db.convs[key] then return db.convs[key] end
+    local p = db.pending[key]
+    if p then return Store.PendingView(p) end
+end
+
+local function BuildEntries()
+    local db = ns.db
+    Store.Sorted(db, sorted)
+    Store.SortedPending(db, pendingList, GetServerTime())
+    local n = 0
+    local function Push(kind, key, conv)
+        n = n + 1
+        local e = entries[n] or {}
+        e.kind, e.key, e.conv = kind, key, conv
+        entries[n] = e
+    end
+    for _, e in ipairs(sorted) do Push("conv", e.key, e.conv) end
+    if #pendingList > 0 then
+        Push("head")
+        if not db.recruitsFolded then
+            for _, e in ipairs(pendingList) do Push("pending", e.key, Store.PendingView(e.p)) end
+        end
+    end
+    for i = #entries, n + 1, -1 do entries[i] = nil end
+end
 
 local function VisibleRows()
     return math.max(1, math.floor((frame:GetHeight() - TOP - BOTTOM) / ROW_H))
 end
 
+local function Ago(t)
+    return math.max(1, math.floor((GetServerTime() - t) / 60))
+end
+
 local function RowEnter(row)
-    if not row.key then return end
+    if not row.kind then return end
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
-    GameTooltip:AddLine(row.conv.name)
-    GameTooltip:AddLine(L.ROW_TIP, 0.8, 0.8, 0.8, true)
+    if row.kind == "head" then
+        GameTooltip:AddLine(L.RECRUITS_TIP, 1, 1, 1, true)
+    else
+        GameTooltip:AddLine(row.conv.name)
+        if row.kind == "pending" then
+            GameTooltip:AddLine(string.format(L.RECRUIT_AGO, Ago(row.conv.last)), 0.8, 0.8, 0.8, true)
+        end
+        GameTooltip:AddLine(L.ROW_TIP, 0.8, 0.8, 0.8, true)
+    end
     GameTooltip:Show()
 end
 
 local function RowLeave() GameTooltip:Hide() end
 
+local RefreshList
+
 local function RowClick(row, button)
-    if not row.key then return end
+    if not row.kind then return end
+    if row.kind == "head" then
+        ns.db.recruitsFolded = not ns.db.recruitsFolded or nil
+        RefreshList()
+        return
+    end
     if button == "RightButton" then
         if IsShiftKeyDown() then
             ns.Delete(row.key)
@@ -126,31 +179,47 @@ local function CreateRow(i)
     return row
 end
 
-local function RefreshList()
-    local db = ns.db
-    Store.Sorted(db, sorted)
+local function FillRow(row, e)
+    row.kind, row.key, row.conv = e.kind, e.key, e.conv
+    if e.kind == "head" then
+        local mark = ns.db.recruitsFolded and "+ " or "- "
+        row.name:SetText("|cffe6b84d" .. mark .. string.format(L.RECRUITS, #pendingList) .. "|r")
+        row.count:SetText("")
+        row.sel:Hide()
+        row.dot:Hide()
+        return
+    end
+    local conv = e.conv
+    if e.kind == "pending" then
+        row.name:SetText(GRAY .. conv.name .. "|r") -- apagado: aún no ha contestado
+    else
+        row.name:SetText(ClassColor(conv.class) .. conv.name .. "|r")
+    end
+    row.count:SetText((conv.unread or 0) > 0 and conv.unread or "")
+    row.sel:SetShown(e.key == selected)
+    local status = ns.Status(e.key, conv)
+    row.dot:SetShown(status ~= nil)
+    if status then row.dot:SetColorTexture(0.25, 1, 0.25) else row.dot:SetColorTexture(0.5, 0.5, 0.5) end
+end
+
+RefreshList = function()
+    BuildEntries()
     local rows = VisibleRows()
-    offset = math.max(0, math.min(offset, #sorted - rows))
+    offset = math.max(0, math.min(offset, #entries - rows))
     local shown = 0
     for i = 1, rows do
-        local e = sorted[offset + i]
+        local e = entries[offset + i]
         if not e then break end
         shown = i
         local row = frame.rows[i] or CreateRow(i)
-        row.key, row.conv = e.key, e.conv
-        row.name:SetText(ClassColor(e.conv.class) .. e.conv.name .. "|r")
-        row.count:SetText((e.conv.unread or 0) > 0 and e.conv.unread or "")
-        row.sel:SetShown(e.key == selected)
-        local status = ns.Status(e.key, e.conv)
-        row.dot:SetShown(status ~= nil)
-        if status then row.dot:SetColorTexture(0.25, 1, 0.25) else row.dot:SetColorTexture(0.5, 0.5, 0.5) end
+        FillRow(row, e)
         row:Show()
     end
     for i = shown + 1, #frame.rows do
-        frame.rows[i].key = nil
+        frame.rows[i].kind, frame.rows[i].key = nil, nil
         frame.rows[i]:Hide()
     end
-    local n = Store.Unread(db)
+    local n = Store.Unread(ns.db)
     frame.title:SetText(n > 0 and (ADDON .. " (" .. n .. ")") or ADDON)
 end
 
@@ -159,12 +228,12 @@ end
 ------------------------------------------------------------------------
 
 local function ShowConversation()
-    local conv = selected and ns.db.convs[selected]
+    local conv = View(selected)
     frame.history:Clear()
     if not conv then
         selected = nil
         frame.header:SetText("")
-        frame.hint:SetText(next(ns.db.convs) and L.PICK or L.EMPTY)
+        frame.hint:SetText((next(ns.db.convs) or next(ns.db.pending)) and L.PICK or L.EMPTY)
         frame.hint:Show()
         frame.box:Hide()
         return
@@ -190,7 +259,7 @@ end
 -- Un mensaje nuevo en la conversación abierta se añade sin repintar el historial.
 function Window.Added(key, m)
     if not frame or not frame:IsShown() then return end
-    if selected and not ns.db.convs[selected] then ShowConversation() end -- se fue por el tope
+    if selected and not View(selected) then ShowConversation() end -- se fue por el tope
     if key == selected then
         local conv = ns.db.convs[key]
         frame.history:AddMessage(Line(conv, key, m))
@@ -201,8 +270,8 @@ end
 
 function Window.Refresh()
     if not frame or not frame:IsShown() then return end
-    if selected and not ns.db.convs[selected] then ShowConversation() end
-    if selected then Header(ns.db.convs[selected]) end
+    if selected and not View(selected) then ShowConversation() end
+    if selected then Header(View(selected)) end
     RefreshList()
 end
 
@@ -364,7 +433,7 @@ local function CreateMainFrame()
     f:SetScript("OnShow", function()
         ns.Opened()
         -- Abre la primera conversación sin leer, o la más reciente.
-        if not selected or not db.convs[selected] then
+        if not View(selected) then
             Store.Sorted(db, sorted)
             selected = sorted[1] and sorted[1].key
             for _, e in ipairs(sorted) do
