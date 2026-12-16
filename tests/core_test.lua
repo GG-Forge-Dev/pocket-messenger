@@ -193,6 +193,45 @@ T["el botón recuerda su sitio"] = function(ns, WOW)
     assert(type(ns.db.buttonPos) == "table" and ns.db.buttonPos[1], "sitio guardado")
 end
 
+T["clic derecho en la lista abre el menú del jugador"] = function(ns, WOW)
+    Reset(ns)
+    WOW.chat("CHAT_MSG_WHISPER", "hola", "Naifer Trn")
+    WOW.slash("/pm")
+    local frame = _G[ADDON_NAME .. "Frame"]
+    local row = frame.rows[1]
+    local before = #WOW.itemRefs
+    row:Click("RightButton")
+    local ref = WOW.itemRefs[#WOW.itemRefs]
+    assert(#WOW.itemRefs == before + 1, "abre el menú")
+    assert(ref[1] == "player:Naifer Trn" and ref[3] == "RightButton", "menú de ese jugador: " .. tostring(ref[1]))
+    assert(ref[4] == DEFAULT_CHAT_FRAME, "con el chat del juego, para que Susurrar funcione")
+    assert(ns.db.convs["naifer trn"], "no borra nada")
+    row:Click("LeftButton")
+    assert(#WOW.itemRefs == before + 1 and frame.box:HasFocus(), "clic izquierdo sigue abriendo la conversación")
+    frame.box:ClearFocus()
+    frame:Hide()
+end
+
+T["el nombre de cada mensaje es un enlace de jugador"] = function(ns, WOW)
+    Reset(ns)
+    WOW.chat("CHAT_MSG_WHISPER", "hola", "Erian Draein")
+    WOW.slash("/pm")
+    local frame = _G[ADDON_NAME .. "Frame"]
+    local line = frame.history.lines[#frame.history.lines]
+    assert(line:find("|Hplayer:Erian Draein|h[", 1, true), line)
+    local before = #WOW.itemRefs
+    frame.history:Fire("OnHyperlinkClick", "player:Erian Draein", "[Erian Draein]", "RightButton")
+    local ref = WOW.itemRefs[#WOW.itemRefs]
+    assert(#WOW.itemRefs == before + 1 and ref[1] == "player:Erian Draein" and ref[3] == "RightButton"
+        and ref[4] == DEFAULT_CHAT_FRAME, "clic derecho: menú del jugador")
+    frame.history:Fire("OnHyperlinkClick", "player:Erian Draein", "[Erian Draein]", "LeftButton")
+    assert(#WOW.itemRefs == before + 1 and frame.box:HasFocus(), "clic izquierdo: responder aquí")
+    frame.box:ClearFocus()
+    frame.history:Fire("OnHyperlinkClick", "item:19019", "[Thunderfury]", "LeftButton")
+    assert(#WOW.itemRefs == before + 2 and WOW.itemRefs[#WOW.itemRefs][1] == "item:19019", "otros enlaces, como en el chat")
+    frame:Hide()
+end
+
 T["shift + clic derecho borra la conversación"] = function(ns, WOW)
     Reset(ns)
     WOW.chat("CHAT_MSG_WHISPER", "hola", "Necro Psia")

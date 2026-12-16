@@ -24,6 +24,7 @@ Every whisper in one small window:
 - `/pm button`: show or hide the floating button.
 - `/pm minimap`: show or hide the minimap icon.
 - `/pm mem`: memory used by PocketMessenger (and WhisperMessenger, if loaded).
+- Right click on a name (in the list or in a message) opens the game's player menu: whisper, invite, add friend, ignore...
 - In the list, Shift + right click deletes a conversation.
 
 ## Lightweight

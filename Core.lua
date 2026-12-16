@@ -271,6 +271,28 @@ function ns.Send(key, text)
 end
 
 ------------------------------------------------------------------------
+-- Menú del jugador: el mismo enlace "player:" que crea el chat del juego, así que
+-- el menú (susurrar, invitar, añadir amigo, ignorar...) es el del juego.
+------------------------------------------------------------------------
+
+-- Datos del enlace ("player:Nombre" o "BNplayer:Nombre:id:0:BN_WHISPER:Nombre"),
+-- o nada si no se puede (un amigo de Battle.net que no está en tu lista).
+function ns.PlayerRef(key, conv)
+    if not conv.bn then return conv.to and ("player:" .. conv.to) end
+    local id = BNetID(key, conv)
+    if not id then return end
+    local account = C_BattleNet.GetAccountInfoByID(id)
+    local name = type(account) == "table" and account.accountName
+    if type(name) ~= "string" or Secret(name) or name == "" then name = conv.name end
+    return ("BNplayer:%s:%d:0:BN_WHISPER:%s"):format(name, id, name)
+end
+
+function ns.PlayerMenu(key, conv)
+    local ref = ns.PlayerRef(key, conv)
+    if ref and SetItemRef then SetItemRef(ref, "[" .. conv.name .. "]", "RightButton", DEFAULT_CHAT_FRAME) end
+end
+
+------------------------------------------------------------------------
 -- Conversaciones a mano
 ------------------------------------------------------------------------
 

@@ -276,3 +276,8 @@ WOW.memory = {}
 function UpdateAddOnMemoryUsage() end
 collectgarbage = function() return 0 end -- fengari no lo implementa
 function GetAddOnMemoryUsage(name) return WOW.memory[name] or 0 end
+
+-- Enlaces: WOW.itemRefs guarda { enlace, texto, botón, marco } de cada SetItemRef.
+WOW.itemRefs = {}
+function SetItemRef(link, text, button, frame) table.insert(WOW.itemRefs, { link, text, button, frame }) end
+function IsModifiedClick() return WOW.shift == true end

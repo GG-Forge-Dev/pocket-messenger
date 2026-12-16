@@ -24,6 +24,7 @@ Todos tus susurros en una ventana pequeña:
 - `/pm button`: muestra u oculta el botón flotante.
 - `/pm minimap`: muestra u oculta el icono del minimapa.
 - `/pm mem`: memoria que usa PocketMessenger (y WhisperMessenger, si está cargado).
+- Clic derecho en un nombre (en la lista o en un mensaje) abre el menú del jugador del juego: susurrar, invitar, añadir amigo, ignorar...
 - En la lista, Shift + clic derecho borra una conversación.
 
 ## Ligero

@@ -38,8 +38,9 @@ local function WhisperColor(kind)
     return 1, 0.5, 1
 end
 
--- "[12:30] Nombre: texto" con el color de los susurros del juego.
-local function Line(conv, m)
+-- "[12:30] [Nombre]: texto" con el color de los susurros del juego. El nombre es un
+-- enlace de jugador, como en el chat: clic derecho abre el menú del jugador.
+local function Line(conv, key, m)
     local stamp = GRAY .. "[" .. date("%H:%M", m[1]) .. "]|r "
     local dir = m[3]
     if dir == Store.SYS then return stamp .. m[2], 1, 0.3, 0.3 end
@@ -49,7 +50,10 @@ local function Line(conv, m)
         return stamp .. L.YOU .. ": " .. m[2], r, g, b
     end
     local r, g, b = WhisperColor(kind)
-    return stamp .. ClassColor(conv.class) .. conv.name .. "|r: " .. m[2], r, g, b
+    local name = "[" .. ClassColor(conv.class) .. conv.name .. "|r]"
+    local ref = ns.PlayerRef(key, conv)
+    if ref then name = "|H" .. ref .. "|h" .. name .. "|h" end
+    return stamp .. name .. ": " .. m[2], r, g, b
 end
 
 local function Header(conv)
@@ -84,7 +88,11 @@ local function RowLeave() GameTooltip:Hide() end
 local function RowClick(row, button)
     if not row.key then return end
     if button == "RightButton" then
-        if IsShiftKeyDown() then ns.Delete(row.key) end
+        if IsShiftKeyDown() then
+            ns.Delete(row.key)
+        else
+            ns.PlayerMenu(row.key, row.conv)
+        end
         return
     end
     Window.Select(row.key)
@@ -163,7 +171,7 @@ local function ShowConversation()
     end
     frame.hint:Hide()
     frame.box:Show()
-    for _, m in ipairs(conv.msgs) do frame.history:AddMessage(Line(conv, m)) end
+    for _, m in ipairs(conv.msgs) do frame.history:AddMessage(Line(conv, selected, m)) end
     frame.history:ScrollToBottom()
     Header(conv)
 end
@@ -185,7 +193,7 @@ function Window.Added(key, m)
     if selected and not ns.db.convs[selected] then ShowConversation() end -- se fue por el tope
     if key == selected then
         local conv = ns.db.convs[key]
-        frame.history:AddMessage(Line(conv, m))
+        frame.history:AddMessage(Line(conv, key, m))
         Header(conv)
     end
     RefreshList()
@@ -302,8 +310,16 @@ local function CreateMainFrame()
     history:SetFading(false)
     history:SetMaxLines(Store.MAX_MSGS)
     history:SetHyperlinksEnabled(true)
-    history:SetScript("OnHyperlinkClick", function(self, link, text, button)
-        if SetItemRef then SetItemRef(link, text, button, self) end
+    -- Enlaces como en el chat. Clic izquierdo en el nombre: responder aquí mismo.
+    -- El marco que se pasa es el chat del juego: la opción "Susurrar" del menú
+    -- busca allí su caja de texto.
+    history:SetScript("OnHyperlinkClick", function(_, link, text, button)
+        local isPlayer = link:match("^player:") or link:match("^BNplayer:")
+        if isPlayer and button == "LeftButton" and not (IsModifiedClick and IsModifiedClick()) then
+            frame.box:SetFocus()
+        elseif SetItemRef then
+            SetItemRef(link, text, button, DEFAULT_CHAT_FRAME)
+        end
     end)
     history:EnableMouseWheel(true)
     history:SetScript("OnMouseWheel", function(self, delta)
