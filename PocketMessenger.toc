@@ -7,6 +7,8 @@
 ## Author: GG Forge
 ## Version: 0.1.0
 ## IconTexture: Interface\AddOns\PocketMessenger\Media\Icon
+## X-Curse-Project-ID: 1882600
+## X-Wago-ID: nKWwVrKE
 ## X-Website: https://gg-forge.com
 ## X-License: MIT
 ## Category: Chat
